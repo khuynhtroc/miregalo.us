@@ -8,7 +8,7 @@ const SERPAPI_KEY =
   process.env.SERPAPI_KEY ||
   'ba4317f970fb410d31640aacab149af200ff241512c245c3dd506623c2deb08d';
 const AMAZON_TAG = 'miregalo26-20';
-const MAX_QUERIES = 200;
+const MAX_QUERIES = parseInt(process.env.MAX_QUERIES || process.argv[2] || '50', 10);
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -59,27 +59,23 @@ async function searchAmazonAsin(keyword) {
 async function main() {
   console.log('Fetching top clicked non-ASIN products...');
   const candidates = [];
-  let page = 0;
-  while (candidates.length < MAX_QUERIES * 2) {
-    const { data, error } = await supabase
-      .from('products')
-      .select('id, slug, name, url, clicks, price')
-      .gt('clicks', 1)
-      .order('clicks', { ascending: false })
-      .range(page * 1000, (page + 1) * 1000 - 1);
-
+  // Fetch >= 3 clicks first, then clicks = 2 without full-table ORDER BY to avoid Supabase statement timeout
+  for (const minFilter of [
+    (q) => q.gte('clicks', 3).limit(200),
+    (q) => q.eq('clicks', 2).limit(500),
+  ]) {
+    if (candidates.length >= MAX_QUERIES) break;
+    const { data, error } = await minFilter(
+      supabase.from('products').select('id, slug, name, url, clicks, price')
+    );
     if (error) throw error;
-    if (!data || data.length === 0) break;
-
-    for (const p of data) {
+    for (const p of data || []) {
       const u = (p.url || '').toLowerCase();
-      if (!u.includes('/dp/')) {
+      if (!u.includes('/dp/') && !candidates.some((c) => c.id === p.id)) {
         candidates.push(p);
       }
       if (candidates.length >= MAX_QUERIES) break;
     }
-    if (candidates.length >= MAX_QUERIES || data.length < 1000) break;
-    page++;
   }
 
   console.log(`Found ${candidates.length} non-ASIN candidates (min clicks: ${candidates[candidates.length - 1]?.clicks ?? 0}).`);
