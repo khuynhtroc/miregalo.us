@@ -163,19 +163,19 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
     },
     ...(numericPrice != null
       ? {
-          offers: {
-            '@type': 'Offer',
-            url: `${SITE_URL}/go/${product.slug}`,
-            priceCurrency: 'USD',
-            price: numericPrice.toFixed(2),
-            availability: 'https://schema.org/InStock',
-            itemCondition: 'https://schema.org/NewCondition',
-            seller: {
-              '@type': 'Organization',
-              name: merchantLabel,
-            },
+        offers: {
+          '@type': 'Offer',
+          url: `${SITE_URL}/go/${product.slug}`,
+          priceCurrency: 'USD',
+          price: numericPrice.toFixed(2),
+          availability: 'https://schema.org/InStock',
+          itemCondition: 'https://schema.org/NewCondition',
+          seller: {
+            '@type': 'Organization',
+            name: merchantLabel,
           },
-        }
+        },
+      }
       : {}),
   };
 
@@ -272,29 +272,29 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
               </h1>
 
               {knownPrice && (
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'baseline',
-                  gap: '12px',
-                  marginBottom: '24px',
-                  paddingBottom: '16px',
-                  borderBottom: '1px solid #f3f4f6',
-                }}
-              >
-                <span
+                <div
                   style={{
-                    fontSize: '2.25rem',
-                    fontWeight: 800,
-                    color: '#e11d48',
+                    display: 'flex',
+                    alignItems: 'baseline',
+                    gap: '12px',
+                    marginBottom: '24px',
+                    paddingBottom: '16px',
+                    borderBottom: '1px solid #f3f4f6',
                   }}
                 >
-                  {knownPrice}
-                </span>
-                <span style={{ fontSize: '0.875rem', color: '#6b7280' }}>
-                  (Precio orientativo, puede variar)
-                </span>
-              </div>
+                  <span
+                    style={{
+                      fontSize: '2.25rem',
+                      fontWeight: 800,
+                      color: '#e11d48',
+                    }}
+                  >
+                    {knownPrice}
+                  </span>
+                  <span style={{ fontSize: '0.875rem', color: '#6b7280' }}>
+                    (Precio orientativo, puede variar)
+                  </span>
+                </div>
               )}
 
               <div
@@ -309,31 +309,65 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
             </div>
 
             <div>
+              {/* Trust & Fast Shipping Strip */}
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: '10px',
+                  alignItems: 'center',
+                  backgroundColor: '#f0fdf4',
+                  border: '1px solid #bbf7d0',
+                  borderRadius: '10px',
+                  padding: '10px 14px',
+                  marginBottom: '14px',
+                  fontSize: '0.84rem',
+                  color: '#166534',
+                  fontWeight: 600,
+                }}
+              >
+                <span>✓ Envío rápido Prime disponible</span>
+                <span>·</span>
+                <span>✓ Precio y stock actualizados en Amazon</span>
+              </div>
+
               {/* Affiliate CTA Button */}
               <a
-                href={`/go/${product.slug}`}
+                href={`/go/${product.slug}/`}
                 target="_blank"
-                rel="nofollow noopener sponsored"
+                rel="nofollow noopener noreferrer sponsored"
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: '10px',
-                  backgroundColor: '#e11d48',
-                  color: '#ffffff',
+                  background: 'linear-gradient(135deg, #f59e0b, #d97706)',
+                  color: '#111827',
                   fontSize: '1.15rem',
-                  fontWeight: 700,
+                  fontWeight: 800,
                   padding: '16px 32px',
                   borderRadius: '12px',
                   textDecoration: 'none',
-                  boxShadow: '0 10px 15px -3px rgba(225, 29, 72, 0.3)',
-                  transition: 'background-color 0.2s',
-                  marginBottom: '16px',
+                  boxShadow: '0 10px 15px -3px rgba(245, 158, 11, 0.35)',
+                  transition: 'transform 0.15s ease',
+                  marginBottom: '12px',
                 }}
               >
-                <span>Ver producto</span>
+                <span>Ver Precio y Comprar en Amazon</span>
                 <span aria-hidden="true">↗</span>
               </a>
+
+              <p
+                style={{
+                  fontSize: '0.82rem',
+                  color: '#4b5563',
+                  textAlign: 'center',
+                  marginBottom: '12px',
+                  fontWeight: 500,
+                }}
+              >
+                💡 <strong>Consejo:</strong> Agrégalo a tu carrito en Amazon para guardar el precio y revisar reseñas verificadas.
+              </p>
 
               <p
                 style={{
@@ -343,7 +377,7 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
                   marginBottom: '24px',
                 }}
               >
-                * Al comprar a través de nuestros enlaces de afiliados podemos recibir una pequeña comisión sin coste extra para ti.
+                * En calidad de Afiliado de Amazon, obtenemos ingresos por las compras adscritas que cumplen los requisitos aplicables, sin coste extra para ti.
               </p>
 
               {post && (

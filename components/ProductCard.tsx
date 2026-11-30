@@ -50,6 +50,10 @@ export function ProductCard({ item: rawItem, index, productSlug, variant = 'card
   const cleanDesc = stripHtml(item.description_html);
   const imageUrl = item.image || 'https://media.miregalo.us/media/medium_necklace1_b337bcdf8b/medium_necklace1_b337bcdf8b.jpg';
 
+  const pinTargetUrl = productSlug
+    ? `https://www.miregalo.us/p/${productSlug}/`
+    : `https://www.miregalo.us${destUrl}`;
+
   // ─────────────────────────────────────────────────────────────
   // 1. VERTICAL CARD VARIANT (Catalog Grids)
   // ─────────────────────────────────────────────────────────────
@@ -60,7 +64,7 @@ export function ProductCard({ item: rawItem, index, productSlug, variant = 'card
         <div className="product-card-media" style={{ position: 'relative' }}>
           <span className="product-badge-number">#{number}</span>
           <a
-            href={`https://www.pinterest.com/pin/create/button/?url=${encodeURIComponent('https://www.miregalo.us' + destUrl)}&media=${encodeURIComponent(imageUrl)}&description=${encodeURIComponent(item.heading)}`}
+            href={`https://www.pinterest.com/pin/create/button/?url=${encodeURIComponent(pinTargetUrl)}&media=${encodeURIComponent(imageUrl)}&description=${encodeURIComponent(item.heading)}`}
             target="_blank"
             rel="noopener noreferrer"
             title="Guardar en Pinterest"

@@ -17,7 +17,7 @@ function renderAmazonAppBridgeHtml(destUrl: string, productName: string): string
   try {
     const u = new URL(destUrl);
     androidIntentUrl = `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;package=com.amazon.mShop.android.shopping;end;`;
-  } catch {}
+  } catch { }
 
   const safeTitle = (productName || 'Producto en Amazon').replace(/"/g, '&quot;');
 
@@ -66,10 +66,39 @@ function renderAmazonAppBridgeHtml(destUrl: string, productName: string): string
 </html>`;
 }
 
+const BOT_UA_RE =
+  /bot|crawl|spider|slurp|mediapartners|facebookexternalhit|facebot|pinterestbot|twitterbot|linkedinbot|whatsapp|telegrambot|discordbot|bingpreview|ahrefs|semrush|mj12bot|dotbot|bytespider|gptbot|claudebot|anthropic|headlesschrome|phantomjs|python-requests|curl\/|wget\/|axios\/|go-http-client|node-fetch|undici|screaming frog|linkchecker/i;
+
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ slug: string[] | string }> }
 ) {
+  // 0. Block browser prefetch and automated crawlers/bots from inflating fake Amazon clicks
+  const purpose = (
+    req.headers.get('purpose') ||
+    req.headers.get('sec-purpose') ||
+    req.headers.get('x-moz') ||
+    ''
+  ).toLowerCase();
+  if (purpose.includes('prefetch')) {
+    return new NextResponse(null, {
+      status: 204,
+      headers: { 'x-robots-tag': 'noindex, nofollow', 'cache-control': 'no-store' },
+    });
+  }
+
+  const ua = req.headers.get('user-agent') || '';
+  if (!ua || BOT_UA_RE.test(ua)) {
+    return new NextResponse('Outbound redirect disabled for automated crawlers.', {
+      status: 200,
+      headers: {
+        'content-type': 'text/plain; charset=utf-8',
+        'x-robots-tag': 'noindex, nofollow',
+        'cache-control': 'no-store',
+      },
+    });
+  }
+
   const resolvedParams = await params;
   const rawParts = Array.isArray(resolvedParams.slug) ? resolvedParams.slug : [resolvedParams.slug];
   const joinedSlug = rawParts.join('/');
@@ -146,7 +175,7 @@ export async function GET(
     } else if (siteSettings?.awin_affiliate_id) {
       awinId = siteSettings.awin_affiliate_id;
     }
-  } catch {}
+  } catch { }
 
   const currentAmazonTag = amazonTagsByCountry[marketplace.countryCode] || amazonTag;
 
@@ -243,23 +272,28 @@ export async function GET(
       try {
         const nextClicks = (product.clicks || 0) + 1;
         await db.update('products', product.id, { clicks: nextClicks });
-      } catch {}
+      } catch { }
     }
   }
   if (redirectRule) {
     try {
       await db.increment('redirects', redirectRule.id, 'hits');
-    } catch {}
+    } catch { }
   }
 
   // 6. Intelligent URL processing, Geotargeting and affiliate link transformation
   if (destUrl) {
     destUrl = destUrl.replace(/&amp;/g, '&').trim();
 
+    const isPlaceholderMerchant =
+      destUrl.includes('5338901234') || // placeholder eBay campaign ID
+      destUrl.includes('wm-giftblog-987'); // placeholder Walmart partner ID
+
     const isDefunct =
       destUrl === '#' ||
       destUrl.includes('loveable.ai') ||
       destUrl.includes('loveable.us') ||
+      isPlaceholderMerchant ||
       !destUrl.startsWith('http');
 
     if (isDefunct) {
@@ -284,14 +318,24 @@ export async function GET(
             tagsByCountry: amazonTagsByCountry,
           });
         } else if (u.hostname.includes('awin1.com')) {
-          if (awinId) {
+          if (awinId && awinId !== '1436844' && awinId !== '128945') {
             u.searchParams.set('awinaffid', awinId);
+            destUrl = u.toString();
+          } else {
+            // No real Awin affiliate ID configured -> monetize via Amazon search
+            destUrl = amazonSearchUrl(keyword, currentAmazonTag, marketplace.domain);
           }
-          destUrl = u.toString();
         } else if (u.hostname.includes('etsy.com')) {
-          destUrl = `https://www.awin1.com/cread.php?awinmid=10690&awinaffid=${awinId}&platform=cl&ued=${encodeURIComponent(destUrl)}`;
+          if (awinId && awinId !== '1436844' && awinId !== '128945') {
+            destUrl = `https://www.awin1.com/cread.php?awinmid=10690&awinaffid=${awinId}&platform=cl&ued=${encodeURIComponent(destUrl)}`;
+          } else {
+            destUrl = amazonSearchUrl(keyword, currentAmazonTag, marketplace.domain);
+          }
+        } else if (!destUrl.includes('tag=')) {
+          // Unmonetized third-party shop (e.g. uncommongoods, eventbrite, etc.) -> route to Amazon
+          destUrl = amazonSearchUrl(keyword, currentAmazonTag, marketplace.domain);
         }
-      } catch {}
+      } catch { }
     }
   }
 
@@ -318,25 +362,15 @@ export async function GET(
         const sep = destUrl.includes('?') ? '&' : '?';
         destUrl = `${destUrl}${sep}${merchant.affiliate_param}`;
       }
-    } catch {}
+    } catch { }
   }
 
-  // 9. Mobile In-App Browser optimization (Step 4: Bridge page to open native Amazon App)
-  const ua = req.headers.get('user-agent') || '';
-  const isInAppBrowser = /FBAN|FBAV|Instagram|TikTok|Pinterest|Twitter|ByteDance|LinkedIn|Snapchat/i.test(ua);
-  const isMobile = /Android|iPhone|iPad|iPod/i.test(ua);
-  const isAmazon = /amazon\.[a-z.]+|amzn\.[a-z]+/i.test(destUrl);
-
-  if (isInAppBrowser && isMobile && isAmazon) {
-    return new NextResponse(renderAmazonAppBridgeHtml(destUrl, product?.name || 'Producto en Amazon'), {
-      status: 200,
-      headers: {
-        'content-type': 'text/html; charset=utf-8',
-        'cache-control': 'no-store, no-cache, must-revalidate',
-      },
-    });
-  }
-
-  // Standard immediate redirect
-  return NextResponse.redirect(destUrl, 302);
+  // 9. Instant 302 redirect (no blocking mobile bridge HTML so in-app browser users never drop off)
+  return NextResponse.redirect(destUrl, {
+    status: 302,
+    headers: {
+      'cache-control': 'no-store, no-cache, must-revalidate',
+      'x-robots-tag': 'noindex, nofollow',
+    },
+  });
 }

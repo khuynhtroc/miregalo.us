@@ -49,9 +49,29 @@ export function extractAsin(url: string): string | null {
   return m ? m[1].toUpperCase() : null;
 }
 
+const SEARCH_STOP_WORDS = new Set([
+  'para', 'regalo', 'regalos', 'original', 'originales', 'personalizado', 'personalizada',
+  'personalizados', 'personalizadas', 'con', 'de', 'del', 'la', 'el', 'los', 'las',
+  'un', 'una', 'unos', 'unas', 'al', 'y', 'o', 'en', 'que', 'su', 'tu', 'mi',
+  'mejores', 'mejor', 'ideas', 'ideal', 'perfecto', 'perfecta', 'regalar',
+]);
+
+/** Condense long gift titles into 4-5 high-intent product keywords for Amazon search. */
+export function cleanAmazonSearchKeyword(raw: string): string {
+  const cleaned = (raw || '')
+    .replace(/[–—:|"'()[\]{}.,!?]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const words = cleaned.split(' ').filter((w) => w.length > 1);
+  const core = words.filter((w) => !SEARCH_STOP_WORDS.has(w.toLowerCase()));
+  const selected = (core.length >= 2 ? core : words).slice(0, 5);
+  return (selected.join(' ') || 'regalos originales').slice(0, 60);
+}
+
 export function amazonSearchUrl(keyword: string, tag = DEFAULT_AMAZON_TAG, domain = 'www.amazon.com'): string {
   const lang = domain === 'www.amazon.com' ? '&language=es_US' : '';
-  return `https://${domain}/s?k=${encodeURIComponent(keyword.trim().slice(0, 70))}&tag=${tag}${lang}`;
+  const q = cleanAmazonSearchKeyword(keyword);
+  return `https://${domain}/s?k=${encodeURIComponent(q)}&tag=${tag}${lang}`;
 }
 
 export function amazonProductUrl(asin: string, tag = DEFAULT_AMAZON_TAG, domain = 'www.amazon.com'): string {
@@ -122,19 +142,16 @@ export function toTargetMerchantUrl(
     // Awin deep links
     if (host.includes('awin1.com')) {
       const ued = u.searchParams.get('ued') || '';
-      // If El Corte Inglés and visitor is in Spain, keep native El Corte Inglés store
-      if (/elcorteingles\./i.test(ued)) {
-        if (marketplace.countryCode === 'ES') return url;
-        return amazonSearchUrl(fallbackKeyword, tag, marketplace.domain);
-      }
       if (/amazon\./i.test(ued)) {
         return toTargetMerchantUrl(ued, fallbackKeyword, options);
+      }
+      if (/elcorteingles\./i.test(ued) || url.includes('1436844') || url.includes('128945')) {
+        return amazonSearchUrl(fallbackKeyword, tag, marketplace.domain);
       }
       return url;
     }
 
     if (host.includes('elcorteingles.')) {
-      if (marketplace.countryCode === 'ES') return url;
       return amazonSearchUrl(fallbackKeyword, tag, marketplace.domain);
     }
 
@@ -146,11 +163,16 @@ export function toTargetMerchantUrl(
       return amazonSearchUrl(k || fallbackKeyword, tag, marketplace.domain);
     }
 
-    // eBay Spain -> keep ebay.es in Spain, or www.ebay.com internationally
-    if (host.endsWith('ebay.es')) {
-      if (marketplace.countryCode === 'ES') return url;
-      u.hostname = 'www.ebay.com';
-      return u.toString();
+    // Placeholder eBay links -> Amazon search; real eBay links -> localize domain
+    if (host.includes('ebay.')) {
+      if (url.includes('5338901234')) {
+        return amazonSearchUrl(fallbackKeyword, tag, marketplace.domain);
+      }
+      if (host.endsWith('ebay.es') && marketplace.countryCode !== 'ES') {
+        u.hostname = 'www.ebay.com';
+        return u.toString();
+      }
+      return url;
     }
     return url;
   } catch {
