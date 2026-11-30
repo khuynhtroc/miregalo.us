@@ -195,7 +195,7 @@ export function ProductCard({ item: rawItem, index, productSlug, variant = 'card
       <div className="product-horizontal-body">
         <div className="product-horizontal-media" style={{ position: 'relative' }}>
           <a
-            href={`https://www.pinterest.com/pin/create/button/?url=${encodeURIComponent('https://www.miregalo.us' + destUrl)}&media=${encodeURIComponent(imageUrl)}&description=${encodeURIComponent(item.heading)}`}
+            href={`https://www.pinterest.com/pin/create/button/?url=${encodeURIComponent(pinTargetUrl)}&media=${encodeURIComponent(imageUrl)}&description=${encodeURIComponent(item.heading)}`}
             target="_blank"
             rel="noopener noreferrer"
             title="Guardar en Pinterest"
